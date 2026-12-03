@@ -2,7 +2,7 @@ import {
   ListCollectionsCommand,
   CreateCollectionCommand,
 } from '@aws-sdk/client-rekognition';
-import { COLLECTION_ID, awsConfigured, awsError, awsRegion, rekognition } from './_aws';
+import { COLLECTION_ID, awsConfigured, awsError, awsRegion, rekognition } from './_aws.js';
 
 export default async function handler(_req: unknown, res: any) {
   if (!awsConfigured()) {

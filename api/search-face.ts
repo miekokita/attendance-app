@@ -1,5 +1,5 @@
 import { SearchFacesByImageCommand } from '@aws-sdk/client-rekognition';
-import { COLLECTION_ID, awsConfigured, awsError, readJsonBody, rekognition } from './_aws';
+import { COLLECTION_ID, awsConfigured, awsError, readJsonBody, rekognition } from './_aws.js';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
