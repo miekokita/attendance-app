@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { apiDeleteFaces } from '../lib/api';
 import {
@@ -11,6 +11,7 @@ import type { Employee, EmployeeInsert, PayType } from '../lib/types';
 import { breakLabel, hashPin, parseBreakMinutes, toDateString } from '../lib/utils';
 
 const TEMPLATE_HEADERS = [
+  'コード',
   '部署',
   'フリガナ',
   '氏名',
@@ -25,6 +26,7 @@ const TEMPLATE_HEADERS = [
 ];
 
 interface FormState {
+  code: string;
   department: string;
   furigana: string;
   name: string;
@@ -39,6 +41,7 @@ interface FormState {
 }
 
 const emptyForm: FormState = {
+  code: '',
   department: '',
   furigana: '',
   name: '',
@@ -54,6 +57,7 @@ const emptyForm: FormState = {
 
 function toForm(e: Employee): FormState {
   return {
+    code: e.code ?? '',
     department: e.department,
     furigana: e.furigana,
     name: e.name,
@@ -68,6 +72,37 @@ function toForm(e: Employee): FormState {
   };
 }
 
+type SortKey = 'code' | 'name' | 'department' | 'pay' | 'pin' | 'break' | 'face' | 'resign';
+
+/** コードの比較：両方とも数値として読める場合は数値順、それ以外は文字列順 */
+function compareCode(a: string | null, b: string | null): number {
+  const as = (a ?? '').trim();
+  const bs = (b ?? '').trim();
+  const an = Number(as);
+  const bn = Number(bs);
+  if (as !== '' && bs !== '' && Number.isFinite(an) && Number.isFinite(bn)) return an - bn;
+  return as.localeCompare(bs, 'ja');
+}
+
+function compareEmployees(a: Employee, b: Employee, key: Exclude<SortKey, 'resign'>): number {
+  switch (key) {
+    case 'code':
+      return compareCode(a.code, b.code);
+    case 'name': // 氏名はフリガナ基準
+      return a.furigana.localeCompare(b.furigana, 'ja') || a.name.localeCompare(b.name, 'ja');
+    case 'department':
+      return a.department.localeCompare(b.department, 'ja');
+    case 'pay':
+      return (a.hourly_wage ?? a.monthly_salary ?? 0) - (b.hourly_wage ?? b.monthly_salary ?? 0);
+    case 'pin': // 昇順で「設定済み」を先に
+      return Number(!!b.pin_hash) - Number(!!a.pin_hash);
+    case 'break':
+      return a.standard_break_minutes - b.standard_break_minutes;
+    case 'face':
+      return a.face_count - b.face_count;
+  }
+}
+
 export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (empId: string) => void }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -75,10 +110,57 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [sortKey, setSortKey] = useState<SortKey>('name');
+  const [sortDir, setSortDir] = useState<1 | -1>(1);
 
   const refresh = useCallback(async () => {
     setEmployees(await loadEmployees());
   }, []);
+
+  const toggleSort = (key: SortKey) => {
+    if (key === sortKey) {
+      setSortDir((d) => (d === 1 ? -1 : 1));
+    } else {
+      setSortKey(key);
+      setSortDir(1);
+    }
+  };
+
+  const sortedEmployees = useMemo(() => {
+    const arr = [...employees];
+    arr.sort((a, b) => {
+      // 退社日は空欄を常に最後にする（昇順・降順とも）
+      if (sortKey === 'resign') {
+        const ae = !a.resign_date;
+        const be = !b.resign_date;
+        if (ae !== be) return ae ? 1 : -1;
+        if (ae && be) return 0;
+        return (a.resign_date! < b.resign_date! ? -1 : 1) * sortDir;
+      }
+      return compareEmployees(a, b, sortKey) * sortDir;
+    });
+    return arr;
+  }, [employees, sortKey, sortDir]);
+
+  const SortTh = ({ label, k }: { label: string; k: SortKey }) => (
+    <th style={thStyle}>
+      <button
+        onClick={() => toggleSort(k)}
+        style={{
+          background: 'none',
+          border: 'none',
+          padding: 0,
+          font: 'inherit',
+          fontWeight: 'bold',
+          cursor: 'pointer',
+          color: 'inherit',
+        }}
+      >
+        {label}
+        {sortKey === k ? (sortDir === 1 ? ' ▲' : ' ▼') : ''}
+      </button>
+    </th>
+  );
 
   useEffect(() => {
     refresh().catch((e) => setError((e as Error).message));
@@ -91,6 +173,7 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
       pin_hash = await hashPin(f.pin);
     }
     return {
+      code: f.code.trim() || null,
       department: f.department,
       furigana: f.furigana,
       name: f.name,
@@ -154,8 +237,8 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
   const downloadTemplate = () => {
     const ws = XLSX.utils.aoa_to_sheet([
       TEMPLATE_HEADERS,
-      ['総務', 'ヤマダ タロウ', '山田 太郎', '1990-04-01', '2024-04-01', '', '時給', 1200, '', '1234', '1時間'],
-      ['製造', 'スズキ ハナコ', '鈴木 花子', '1985-09-15', '2020-10-01', '', '月給', '', 280000, '', '45分'],
+      ['001', '総務', 'ヤマダ タロウ', '山田 太郎', '1990-04-01', '2024-04-01', '', '時給', 1200, '', '1234', '1時間'],
+      ['002', '製造', 'スズキ ハナコ', '鈴木 花子', '1985-09-15', '2020-10-01', '', '月給', '', 280000, '', '45分'],
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, '従業員');
@@ -181,6 +264,7 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
         const payRaw = String(r['給与区分'] ?? '').trim();
         const pinRaw = String(r['PIN'] ?? '').trim();
         const emp: EmployeeInsert = {
+          code: String(r['コード'] ?? '').trim() || null,
           department: String(r['部署'] ?? ''),
           furigana: String(r['フリガナ'] ?? ''),
           name,
@@ -227,7 +311,7 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
         />
       </div>
       <p style={{ fontSize: 13, color: '#666' }}>
-        列：部署／フリガナ／氏名／生年月日／入社日／退社日／給与区分（時給・月給）／時給／月給／PIN（4桁）／標準休憩時間（「1時間」「45分」「なし」など）。
+        列：コード（任意）／部署／フリガナ／氏名／生年月日／入社日／退社日／給与区分（時給・月給）／時給／月給／PIN（4桁）／標準休憩時間（「1時間」「45分」「なし」など）。
         退社日を過ぎて1か月経った人は、打刻の対象から自動で外れます（データは残ります）。
         PINはハッシュ化して保存し、画面には表示しません。
       </p>
@@ -236,6 +320,7 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
       {error && <p style={{ background: '#fef2f2', border: '1px solid #ef4444', padding: 10, borderRadius: 8 }}>{error}</p>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, maxWidth: 900 }}>
+        <label>コード<input value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} style={inputStyle} /></label>
         <label>部署<input value={form.department} onChange={(e) => setForm({ ...form, department: e.target.value })} style={inputStyle} /></label>
         <label>フリガナ<input value={form.furigana} onChange={(e) => setForm({ ...form, furigana: e.target.value })} style={inputStyle} /></label>
         <label>氏名 *<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={inputStyle} /></label>
@@ -278,14 +363,21 @@ export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (em
       <table style={{ marginTop: 24, borderCollapse: 'collapse', width: '100%', fontSize: 14 }}>
         <thead>
           <tr>
-            {['氏名', '部署', '給与', 'PIN', '標準休憩', '顔登録', '退社日', '操作'].map((h) => (
-              <th key={h} style={thStyle}>{h}</th>
-            ))}
+            <SortTh label="コード" k="code" />
+            <SortTh label="氏名" k="name" />
+            <SortTh label="部署" k="department" />
+            <SortTh label="給与" k="pay" />
+            <SortTh label="PIN" k="pin" />
+            <SortTh label="標準休憩" k="break" />
+            <SortTh label="顔登録" k="face" />
+            <SortTh label="退社日" k="resign" />
+            <th style={thStyle}>操作</th>
           </tr>
         </thead>
         <tbody>
-          {employees.map((e) => (
+          {sortedEmployees.map((e) => (
             <tr key={e.id}>
+              <td style={tdStyle}>{e.code ?? '-'}</td>
               <td style={tdStyle}>{e.name}<br /><span style={{ color: '#888', fontSize: 12 }}>{e.furigana}</span></td>
               <td style={tdStyle}>{e.department}</td>
               <td style={tdStyle}>

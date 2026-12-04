@@ -192,13 +192,13 @@ export default function WagesPage() {
         a.employee.furigana.localeCompare(b.employee.furigana, 'ja'),
     );
     const summary: (string | number)[][] = [
-      ['部署', '氏名', '勤務日数', '実働時間', '支給対象時間', '時給', '金額'],
+      ['部署', 'コード', '氏名', '勤務日数', '実働時間', '支給対象時間', '時給', '金額'],
     ];
     let curDept: string | null = null;
     let sub = { days: 0, total: 0, payable: 0, wage: 0 };
     const flushSubtotal = () => {
       if (curDept === null) return;
-      summary.push([`${curDept} 計`, '', sub.days, hoursOf(sub.total), hoursOf(sub.payable), '', sub.wage]);
+      summary.push([`${curDept} 計`, '', '', sub.days, hoursOf(sub.total), hoursOf(sub.payable), '', sub.wage]);
     };
     for (const r of sorted) {
       if (r.employee.department !== curDept) {
@@ -208,6 +208,7 @@ export default function WagesPage() {
       }
       summary.push([
         r.employee.department,
+        r.employee.code ?? '',
         r.employee.name,
         r.days,
         hoursOf(r.totalMinutes),
@@ -224,6 +225,7 @@ export default function WagesPage() {
     summary.push([
       '全体合計',
       '',
+      '',
       rows.reduce((s, r) => s + r.days, 0),
       hoursOf(rows.reduce((s, r) => s + r.totalMinutes, 0)),
       hoursOf(rows.reduce((s, r) => s + r.payableMinutes, 0)),
@@ -233,9 +235,10 @@ export default function WagesPage() {
 
     // 「明細」シート：部署→氏名→日付順の日別明細（details は集計時に同順でソート済み）
     const detail: (string | number)[][] = [
-      ['部署', '氏名', '日付', '出勤時刻', '退勤時刻', '休憩（分）', '実働時間', '打刻方式', '状態'],
+      ['部署', 'コード', '氏名', '日付', '出勤時刻', '退勤時刻', '休憩（分）', '実働時間', '打刻方式', '状態'],
       ...details.map((d) => [
         d.employee.department,
+        d.employee.code ?? '',
         d.employee.name,
         d.date,
         d.inAt,
