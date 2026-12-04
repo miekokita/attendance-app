@@ -122,3 +122,27 @@ export async function setThreshold(v: number): Promise<void> {
     .upsert({ key: 'similarity_threshold', value: v });
   if (error) throw new Error(error.message);
 }
+
+/** 管理者パスワードのハッシュを取得する（未設定なら null）。平文は保存しない */
+export async function getAdminPasswordHash(): Promise<string | null> {
+  try {
+    const sb = requireSupabase();
+    const { data } = await sb
+      .from('settings')
+      .select('value')
+      .eq('key', 'admin_password_hash')
+      .maybeSingle();
+    const v = (data as { value?: unknown } | null)?.value;
+    return typeof v === 'string' && v ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function setAdminPasswordHash(hash: string): Promise<void> {
+  const sb = requireSupabase();
+  const { error } = await sb
+    .from('settings')
+    .upsert({ key: 'admin_password_hash', value: hash });
+  if (error) throw new Error(error.message);
+}

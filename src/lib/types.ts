@@ -5,6 +5,7 @@ export type PunchStatus = 'confirmed' | 'pending' | 'rejected';
 
 export interface Employee {
   id: string;
+  code: string | null; // 従業員コード（任意）
   department: string;
   furigana: string;
   name: string;

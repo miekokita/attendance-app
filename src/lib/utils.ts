@@ -9,6 +9,15 @@ export async function hashPin(pin: string): Promise<string> {
     .join('');
 }
 
+/** 管理者パスワードを SHA-256 ハッシュ化する（平文は保存しない） */
+export async function hashAdminPassword(password: string): Promise<string> {
+  const data = new TextEncoder().encode(`attendance-admin:${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 export const BREAK_OPTIONS = [0, 15, 30, 45, 60] as const;
 
 export function breakLabel(min: number | null | undefined): string {
