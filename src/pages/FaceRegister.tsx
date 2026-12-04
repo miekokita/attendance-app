@@ -6,7 +6,7 @@ import type { Employee } from '../lib/types';
 
 const MAX_FACES = 3;
 
-export default function FaceRegisterPage() {
+export default function FaceRegisterPage({ initialEmpId }: { initialEmpId?: string | null }) {
   const cameraRef = useRef<CameraHandle>(null);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [empId, setEmpId] = useState('');
@@ -18,8 +18,12 @@ export default function FaceRegisterPage() {
   const refresh = useCallback(async () => {
     const emps = await loadEmployees();
     setEmployees(emps);
-    setEmpId((prev) => prev || emps[0]?.id || '');
-  }, []);
+    setEmpId((prev) => {
+      // マスタ画面から渡された対象従業員がいれば、それを初期選択にする（手動選択は従来どおり可能）
+      if (initialEmpId && emps.some((e) => e.id === initialEmpId)) return initialEmpId;
+      return prev || emps[0]?.id || '';
+    });
+  }, [initialEmpId]);
 
   useEffect(() => {
     refresh().catch((e) => setError((e as Error).message));

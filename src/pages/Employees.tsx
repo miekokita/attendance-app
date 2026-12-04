@@ -68,7 +68,7 @@ function toForm(e: Employee): FormState {
   };
 }
 
-export default function EmployeesPage() {
+export default function EmployeesPage({ onRegisterFace }: { onRegisterFace?: (empId: string) => void }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -297,6 +297,7 @@ export default function EmployeesPage() {
               <td style={tdStyle}>{e.resign_date ?? '-'}</td>
               <td style={tdStyle}>
                 <button onClick={() => { setEditingId(e.id); setForm(toForm(e)); }}>編集</button>{' '}
+                <button onClick={() => onRegisterFace?.(e.id)}>顔登録</button>{' '}
                 <button onClick={() => resetFaces(e)}>顔リセット</button>{' '}
                 <button onClick={() => remove(e)}>削除</button>
               </td>
