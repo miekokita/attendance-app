@@ -20,6 +20,13 @@ const TABS: { key: Tab; label: string }[] = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('punch');
+  const [faceTargetId, setFaceTargetId] = useState<string | null>(null);
+
+  // 従業員マスタの「顔登録」ボタンから、対象従業員を選択済みで顔登録タブを開く
+  const goFaceRegister = (empId: string) => {
+    setFaceTargetId(empId);
+    setTab('faces');
+  };
 
   return (
     <div style={{ fontFamily: 'system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif', color: '#111', margin: '0 auto', maxWidth: 1280, padding: '16px 20px 48px' }}>
@@ -40,7 +47,10 @@ export default function App() {
         {TABS.map((t) => (
           <button
             key={t.key}
-            onClick={() => setTab(t.key)}
+            onClick={() => {
+              if (t.key === 'faces') setFaceTargetId(null); // 手動で開いたときは前回の対象を引きずらない
+              setTab(t.key);
+            }}
             style={{
               padding: '10px 18px',
               fontSize: 15,
@@ -58,8 +68,8 @@ export default function App() {
 
       <main>
         {tab === 'punch' && <PunchPage />}
-        {tab === 'employees' && <EmployeesPage />}
-        {tab === 'faces' && <FaceRegisterPage />}
+        {tab === 'employees' && <EmployeesPage onRegisterFace={goFaceRegister} />}
+        {tab === 'faces' && <FaceRegisterPage initialEmpId={faceTargetId} />}
         {tab === 'wages' && <WagesPage />}
         {tab === 'logs' && <LogsPage />}
         {tab === 'aws' && <AwsSettingsPage />}
