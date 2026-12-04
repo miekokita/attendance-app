@@ -26,6 +26,16 @@ export function breakLabel(min: number | null | undefined): string {
   return `${min}分`;
 }
 
+/** 分を「なし／○分／○時間／○時間○分」で表す（60分超の合計にも対応） */
+export function breakDurationLabel(min: number | null | undefined): string {
+  if (!min || min <= 0) return 'なし';
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (h === 0) return `${m}分`;
+  if (m === 0) return `${h}時間`;
+  return `${h}時間${m}分`;
+}
+
 /** Excel/CSV の「1時間」「45分」「なし」などの表記を分に変換する */
 export function parseBreakMinutes(v: unknown): number {
   if (v === null || v === undefined || v === '') return 0;
